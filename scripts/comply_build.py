@@ -130,7 +130,7 @@ def load_bom(path):
     """Read the BOM from an Excel, CSV or JSON file — Excel/CSV for humans, JSON for scripts."""
     ext = os.path.splitext(path)[1].lower()
     if ext == ".json":
-        with open(path, encoding="utf-8") as handle:
+        with open(path, encoding="utf-8-sig") as handle:
             return json.load(handle)
 
     if ext == ".csv":
@@ -802,7 +802,7 @@ def inventory(kb_dir, product):
 # ---------------------------------------------------------------- main
 
 def load_rows(path):
-    with open(path, encoding="utf-8") as handle:
+    with open(path, encoding="utf-8-sig") as handle:
         rows = json.load(handle)
     return rows
 

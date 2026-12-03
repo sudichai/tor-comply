@@ -71,8 +71,8 @@ def main():
     parser.add_argument('--csv', default=None)
     args = parser.parse_args()
 
-    rows = json.load(open(args.rows, encoding='utf-8'))
-    terms = json.load(open(args.terms, encoding='utf-8'))
+    rows = json.load(open(args.rows, encoding='utf-8-sig'))
+    terms = json.load(open(args.terms, encoding='utf-8-sig'))
     docs = page_texts(args.sources)
     if args.evidence and os.path.exists(args.evidence):
         merged = fitz.open(args.evidence)

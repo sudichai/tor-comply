@@ -74,8 +74,8 @@ def main():
     parser.add_argument("--csv", default=None)
     args = parser.parse_args()
 
-    rows = json.load(open(args.rows, encoding="utf-8"))
-    keywords = json.load(open(args.keywords, encoding="utf-8"))
+    rows = json.load(open(args.rows, encoding="utf-8-sig"))
+    keywords = json.load(open(args.keywords, encoding="utf-8-sig"))
     doc = fitz.open(args.evidence)
     spans = collect_spans(doc)
 

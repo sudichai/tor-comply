@@ -324,7 +324,7 @@ def draw_index(page, section_title, rows, fontfile, reasons=None):
 
 def scan(job_path):
     """Report which source pages have no text layer (screen captures need explicit rects)."""
-    with open(job_path, encoding="utf-8") as handle:
+    with open(job_path, encoding="utf-8-sig") as handle:
         job = json.load(handle)
     for src in job["sources"]:
         doc = fitz.open(src["file"])
@@ -342,7 +342,7 @@ def main():
         return
     if len(sys.argv) != 2:
         raise SystemExit("usage: python annotate_evidence.py job.json [--scan job.json]")
-    with open(sys.argv[1], encoding="utf-8") as handle:
+    with open(sys.argv[1], encoding="utf-8-sig") as handle:
         job = json.load(handle)
 
     out_pdf = job["out_pdf"]
