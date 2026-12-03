@@ -40,7 +40,11 @@ from openpyxl.utils import get_column_letter
 from openpyxl.worksheet.datavalidation import DataValidation
 from openpyxl.worksheet.properties import PageSetupProperties
 
-sys.stdout.reconfigure(encoding="utf-8")
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from _bootstrap import require, utf8_stdout  # noqa: E402
+
+utf8_stdout()
+openpyxl = require("openpyxl", "openpyxl", "openpyxl")
 
 NAVY = "FF1F3864"
 LIGHT = "FFD9E2F3"
@@ -57,6 +61,9 @@ TO_EN = {"ตรงตามข้อกำหนด": "Comply", "ไม่ต�
 TO_TH = {"Comply": "ตรงตามข้อกำหนด", "ไม่ Comply": "ไม่ตรงตามข้อกำหนด"}
 BANNED = {"หนังสือรับรอง", "ขอหนังสือรับรอง", "รอเอกสาร", "รอหนังสือรับรอง", "BOM",
           "n/a", "N/A", "-", "N / A", "Comply บางส่วน", "ดีกว่า", "done", "undone"}
+
+# TH Sarabun New is the house face; a machine without it can set TOR_COMPLY_FONT_NAME.
+DEFAULT_FONT = os.environ.get("TOR_COMPLY_FONT_NAME", "TH Sarabun New")
 
 
 def normalise(status, vocab):
@@ -172,7 +179,7 @@ def bom_template(out_path, blank_rows=30):
     border = Border(left=thin, right=thin, top=thin, bottom=thin)
     centre = Alignment(horizontal="center", vertical="center", wrap_text=True)
     wrap = Alignment(vertical="top", wrap_text=True)
-    font_name = "TH Sarabun New"
+    font_name = DEFAULT_FONT
 
     for index, text in enumerate(BOM_HEADERS, start=1):
         cell = ws.cell(row=1, column=index, value=text)
@@ -594,7 +601,7 @@ def fill_mirror(template, sheet, section, rows, out_path, vocab, note_column, mo
         add_gap_sheet(wb, gap_rows, vocab)
 
     if bom_rows:
-        build_bom_sheet(wb, bom_rows, "TH Sarabun New", True)
+        build_bom_sheet(wb, bom_rows, DEFAULT_FONT, True)
 
     wb.save(out_path)
     return filled, gap_rows, cleared
@@ -610,7 +617,7 @@ def add_gap_sheet(wb, gap_rows, vocab):
     widths = [12, 55, 18, 45, 45, 14]
     for index, text in enumerate(headers, start=1):
         cell = ws.cell(row=1, column=index, value=text)
-        cell.font = Font(name="TH Sarabun New", size=14, bold=True, color="FFFFFFFF")
+        cell.font = Font(name=DEFAULT_FONT, size=14, bold=True, color="FFFFFFFF")
         cell.fill = PatternFill("solid", fgColor=NAVY)
         cell.alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
         ws.column_dimensions[get_column_letter(index)].width = widths[index - 1]
@@ -769,7 +776,7 @@ def bundle(files, dest):
 
 
 def inventory(kb_dir, product):
-    import fitz
+    fitz = require("fitz", "PyMuPDF", "pymupdf")
 
     if not os.path.isdir(kb_dir):
         raise SystemExit("KB directory not found: %s" % kb_dir)
@@ -810,7 +817,7 @@ def main():
     house.add_argument("--title", default="ตารางแสดงรายละเอียดคุณลักษณะเฉพาะ (Compliance Table)")
     house.add_argument("--subtitle", default="")
     house.add_argument("--vocab", choices=["en", "th"], default="en")
-    house.add_argument("--font", default="TH Sarabun New")   # Gunny standard
+    house.add_argument("--font", default=DEFAULT_FONT)   # TOR_COMPLY_FONT_NAME overrides
     house.add_argument("--style", choices=["plain", "house"], default="plain",
                        help="plain = black and white table (default); house = coloured header/zebra")
     house.add_argument("--mode", choices=["map", "full"], default="full")

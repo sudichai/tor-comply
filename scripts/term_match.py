@@ -23,9 +23,11 @@ import os
 import re
 import sys
 
-import fitz
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from _bootstrap import require, utf8_stdout  # noqa: E402
 
-sys.stdout.reconfigure(encoding='utf-8')
+utf8_stdout()
+fitz = require("fitz", "PyMuPDF", "pymupdf")
 
 
 

@@ -20,9 +20,11 @@ import re
 import sys
 import unicodedata
 
-import fitz
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from _bootstrap import require, utf8_stdout  # noqa: E402
 
-sys.stdout.reconfigure(encoding="utf-8")
+utf8_stdout()
+fitz = require("fitz", "PyMuPDF", "pymupdf")
 
 LIGATURES = {"\ufb01": "fi", "\ufb02": "fl", "\ufb00": "ff", "\ufb03": "ffi", "\ufb04": "ffl"}
 

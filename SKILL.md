@@ -1,11 +1,28 @@
 ---
 name: tor-comply
-description: Build and audit Thai government TOR compliance packages ("ตาราง Comply" / ผนวก ก.). Extracts TOR clauses from docx/PDF/scanned files, maps every clause to vendor datasheet or official evidence, annotates the evidence PDF with red boxes, yellow highlights, TOR clause numbers and page stamps, merges it per section with an index page, then produces the compliance workbook with a fixed 3-value verdict vocabulary, formula summary and gap sheet, a technical-explanation column and a one-line citation (`evidence-*.pdf (น.N)`) that resolves inside the package. Use when asked to "ทำ comply", "เทียบ TOR", "ตาราง Comply", "compliance matrix", "ตรวจ TOR ให้หน่อย", or to audit/repair an existing comply.xlsx.
+description: Build and audit Thai government TOR compliance packages ("ตาราง Comply" / ผนวก ก.) on Windows, macOS or Linux - same rules and workflow, plus scripts/doctor.py to check the machine, guarded imports with install hints, UTF-8 console handling and a per-platform Thai font lookup. Use when asked to "ทำ comply", "เทียบ TOR", "ตาราง Comply", "compliance matrix", or to audit an existing comply.xlsx on a machine that is not the author's.
 ---
 
 # TOR Compliance (Comply) Skill
 
 Produce a defensible TOR compliance package: a workbook where every verdict traces to a page of evidence, and an evidence PDF where every box traces back to a clause number.
+
+## Portability
+
+Same rules and workflow, built to run on any machine - Windows, macOS or Linux.
+
+- Start with `python scripts/doctor.py` (macOS/Linux: `python3`). It checks the
+  interpreter, the three Python packages, a Thai-capable font and a writable folder, and
+  prints what is missing plus the command that fixes it.
+- `python -m pip install -r requirements.txt` installs openpyxl, PyMuPDF and python-docx.
+- Every script forces UTF-8 on the console and exits with an install hint instead of an
+  ImportError traceback.
+- Thai fonts are looked up per platform: Windows font folders, macOS `/Library/Fonts` and
+  `~/Library/Fonts`, Linux `fc-match` and `/usr/share/fonts`. Override the PDF font with
+  `TOR_COMPLY_FONT_FILE=/path/to/Thai.ttf`, the workbook font with
+  `TOR_COMPLY_FONT_NAME=Sarabun`.
+- Paths in this file are relative to the skill folder; the working directory only has to
+  be where the TOR and the evidence live.
 
 ## Non-negotiables
 
@@ -223,7 +240,7 @@ Fix findings, re-run until `0 hard issue(s)`. In full mode the evidence PDF is t
 ├── comply-<client>-YYYY-MM-DD.xlsx
 ├── comply-<client>-YYYY-MM-DD_rows.csv
 ├── bom.xlsx                      (optional, editable BOM source)
-└── references\
+└── references/
     ├── _SOURCES.csv
     ├── <datasheet>.pdf
     └── <capture>.pdf
@@ -232,7 +249,7 @@ Fix findings, re-run until `0 hard issue(s)`. In full mode the evidence PDF is t
 ## QA gate (all must pass before handing over)
 
 - [ ] The chosen mode was confirmed with the user and matches what was produced (map-only files carry no verdicts and no annotated bundle).
-- [ ] Every cited source file is present in `references\` and listed in `_SOURCES.csv`.
+- [ ] Every cited source file is present in `references/` and listed in `_SOURCES.csv`.
 - [ ] Every `และ`-joined part has its own evidence, and every `หรือ` clause names the alternative offered in หมายเหตุ (`analyze` clean).
 - [ ] Numbers in the technical text match the datasheet's specification table, not its ordering guide.
 - [ ] Every `Comply` row cites file + page; the page exists in the cited file.

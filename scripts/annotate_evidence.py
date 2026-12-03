@@ -16,9 +16,11 @@ import json
 import os
 import sys
 
-import fitz
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from _bootstrap import require, require_font, utf8_stdout  # noqa: E402
 
-sys.stdout.reconfigure(encoding="utf-8")
+utf8_stdout()
+fitz = require("fitz", "PyMuPDF", "pymupdf")
 
 RED = (0.85, 0.0, 0.0)
 YELLOW = (1.0, 1.0, 0.0)
@@ -29,24 +31,10 @@ NAVY = (0.12, 0.22, 0.39)
 # Every size the tool prints can be overridden per job with {"sizes": {...}}.
 DEFAULT_SIZES = {"label": 12, "note": 12, "footer": 16, "caption": 10}
 
-# A per-user install of TH Sarabun New lives under LOCALAPPDATA, not C:\Windows\Fonts,
-# so both locations are probed before falling back to a generic Thai-capable face.
-THAI_FONTS = [
-    os.path.expandvars(r"%LOCALAPPDATA%\Microsoft\Windows\Fonts\THSarabunNew.ttf"),
-    r"C:\Windows\Fonts\THSarabunNew.ttf",
-    r"C:\Windows\Fonts\THSarabun.ttf",
-    os.path.expandvars(r"%LOCALAPPDATA%\Microsoft\Windows\Fonts\THSarabun.ttf"),
-    r"C:\Windows\Fonts\LeelawUI.ttf",
-    r"C:\Windows\Fonts\tahoma.ttf",
-    r"C:\Windows\Fonts\arial.ttf",
-]
-
-
+# The font search lives in _bootstrap: Windows font folders, macOS /Library/Fonts and
+# ~/Library/Fonts, Linux fc-match and /usr/share/fonts. TOR_COMPLY_FONT_FILE overrides it.
 def thai_font():
-    for path in THAI_FONTS:
-        if os.path.exists(path):
-            return path
-    return None
+    return require_font()
 
 
 def locate(page, terms, x_min=None, x_max=None):

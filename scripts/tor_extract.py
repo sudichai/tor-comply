@@ -16,7 +16,10 @@ import json
 import os
 import sys
 
-sys.stdout.reconfigure(encoding="utf-8")
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from _bootstrap import require, utf8_stdout  # noqa: E402
+
+utf8_stdout()
 
 
 # ---------------------------------------------------------------- docx
@@ -89,7 +92,7 @@ def _roman(value, upper=False):
 
 
 def extract_docx(path):
-    import docx
+    docx = require("docx", "python-docx", "python-docx")
     from docx.oxml.ns import qn
 
     document = docx.Document(path)
@@ -133,7 +136,7 @@ def extract_docx(path):
 # ---------------------------------------------------------------- pdf
 
 def extract_pdf(path, ocr=False):
-    import fitz
+    fitz = require("fitz", "PyMuPDF", "pymupdf")
 
     doc = fitz.open(path)
     items = []

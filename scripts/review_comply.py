@@ -23,10 +23,12 @@ import os
 import re
 import sys
 
-import fitz
-import openpyxl
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from _bootstrap import require, utf8_stdout  # noqa: E402
 
-sys.stdout.reconfigure(encoding="utf-8")
+utf8_stdout()
+fitz = require("fitz", "PyMuPDF", "pymupdf")
+openpyxl = require("openpyxl", "openpyxl", "openpyxl")
 
 CITATION = re.compile(r"\(น\.\s*(\d+(?:\s*,\s*น\.\s*\d+)*)\)")
 LICENCE_WORDS = ("licence", "license", "subscription", "bundle", "sku", "bom", "wafl")
