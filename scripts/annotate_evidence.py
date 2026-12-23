@@ -31,13 +31,17 @@ NAVY = (0.12, 0.22, 0.39)
 # Every size the tool prints can be overridden per job with {"sizes": {...}}.
 DEFAULT_SIZES = {"label": 12, "note": 12, "footer": 16, "caption": 10}
 
+# Nearby boxes for the same clause are merged into one annotation. The gap is measured
+# between box edges, not centres; a wide same-row gap can span two table columns.
+DEFAULT_MERGE_GAP = {"x": 130.0, "y": 34.0}
+
 # The font search lives in _bootstrap: Windows font folders, macOS /Library/Fonts and
 # ~/Library/Fonts, Linux fc-match and /usr/share/fonts. TOR_COMPLY_FONT_FILE overrides it.
 def thai_font():
     return require_font()
 
 
-def locate(page, terms, x_min=None, x_max=None):
+def locate(page, terms, x_min=None, x_max=None, y_min=None, y_max=None):
     """Return (rect, term, quads) for the first acceptable hit, else (None, None, None)."""
     for term in terms:
         quads = page.search_for(term, quads=True)
@@ -46,6 +50,10 @@ def locate(page, terms, x_min=None, x_max=None):
             if x_min is not None and rect.x0 < x_min:
                 continue
             if x_max is not None and rect.x1 > x_max:
+                continue
+            if y_min is not None and rect.y0 < y_min:
+                continue
+            if y_max is not None and rect.y1 > y_max:
                 continue
             return rect, term, quads
     return None, None, None
@@ -98,13 +106,16 @@ def mark(page, rect, quads, labels, notes, fontfile, rect_mode=False, placed=Non
     square.set_border(width=1.2)
     square.update()
 
-    if not rect_mode:
-        for quad in quads:
-            if fitz.Rect(quad.rect).intersects(rect):
-                highlight = page.add_highlight_annot(quad)
-                highlight.set_colors(stroke=YELLOW)
-                highlight.set_opacity(0.6)
-                highlight.update()
+    if not rect_mode and quads:
+        # One Highlight annotation can carry several quads. Keeping all fragments of a
+        # merged box in one annotation lets the committee move or remove the whole mark
+        # together, instead of chasing several yellow highlights.
+        highlight_quads = [quad for quad in quads if fitz.Rect(quad.rect).intersects(rect)]
+        if highlight_quads:
+            highlight = page.add_highlight_annot(highlight_quads)
+            highlight.set_colors(stroke=YELLOW)
+            highlight.set_opacity(0.6)
+            highlight.update()
 
     if not labels:
         # a second evidence box for a clause already labelled: box + highlight only
@@ -142,11 +153,11 @@ def mark(page, rect, quads, labels, notes, fontfile, rect_mode=False, placed=Non
     # label sits beside the value it proves, then above/below when the row is full.
     band = None
     for gap in range(2, 26, 2):
-        for x, y in ((rect.x0 - badge_w - gap, y0),
-                     (rect.x1 + gap, y0),
-                     (rect.x0, rect.y0 - badge_h - gap),
-                     (rect.x0, rect.y1 + gap),
-                     (rect.x1 - badge_w / 2, rect.y0 - badge_h - gap)):
+        for x, y in ((box.x0 - badge_w - gap, y0),
+                     (box.x1 + gap, y0),
+                     (box.x0, box.y0 - badge_h - gap),
+                     (box.x0, box.y1 + gap),
+                     (box.x1 - badge_w / 2, box.y0 - badge_h - gap)):
             band = free(x, y)
             if band is not None:
                 break
@@ -336,6 +347,70 @@ def scan(job_path):
             print("   p%-3d chars=%-6d images=%-3d%s" % (index + 1, chars, images, flag))
 
 
+def group_records(groups, order):
+    """Make one record per exact-hit rectangle, preserving the job's order."""
+    records = []
+    for key in order:
+        hits = groups[key]
+        rect = hits[0]["rect"]
+        quads, seen = [], set()
+        for quad in hits[0]["quads"]:
+            qrect = fitz.Rect(quad.rect)
+            if not qrect.intersects(rect):
+                continue
+            signature = tuple(round(value, 2) for value in qrect)
+            if signature not in seen:
+                seen.add(signature)
+                quads.append(quad)
+        records.append({
+            "source": key[0],
+            "page_index": key[1],
+            "rect": fitz.Rect(rect),
+            "quads": quads,
+            "rect_mode": bool(hits[0]["item"].get("rect")),
+            "clauses": {str(hit["item"]["clause"]) for hit in hits},
+            "hits": hits,
+        })
+    return records
+
+
+def merge_records(records, gap_x, gap_y):
+    """Merge same-page records proving the same clause set with nearby boxes.
+
+    Horizontal and vertical gaps are measured between box edges. Marks of different
+    types (text highlight versus image region) never mix, and boxes on different pages or
+    from different sources never merge. A shared box starts as one record, so clauses
+    proved by the same sentence stay together. The result is a list of clusters in
+    first-seen order; each becomes one Square plus one multi-quad Highlight annotation.
+    """
+    parent = list(range(len(records)))
+
+    def find(index):
+        while parent[index] != index:
+            parent[index] = parent[parent[index]]
+            index = parent[index]
+        return index
+
+    for i, first in enumerate(records):
+        for j in range(i + 1, len(records)):
+            second = records[j]
+            if (first["source"], first["page_index"], first["rect_mode"]) != (
+                    second["source"], second["page_index"], second["rect_mode"]):
+                continue
+            if first["clauses"] != second["clauses"]:
+                continue
+            a, b = first["rect"], second["rect"]
+            dx = max(0.0, max(a.x0, b.x0) - min(a.x1, b.x1))
+            dy = max(0.0, max(a.y0, b.y0) - min(a.y1, b.y1))
+            if dx <= gap_x and dy <= gap_y:
+                parent[find(j)] = find(i)
+
+    buckets = {}
+    for index, record in enumerate(records):
+        buckets.setdefault(find(index), []).append(record)
+    return list(buckets.values())
+
+
 def main():
     if len(sys.argv) == 3 and sys.argv[1] == "--scan":
         scan(sys.argv[2])
@@ -373,7 +448,8 @@ def main():
         found = None
         for page_index in candidates:
             page = source["doc"][page_index]
-            rect, term, quads = locate(page, item["search"], item.get("x_min"), item.get("x_max"))
+            rect, term, quads = locate(page, item["search"], item.get("x_min"),
+                                       item.get("x_max"), item.get("y_min"), item.get("y_max"))
             if rect is not None:
                 found = (page_index, rect, term, quads)
                 break
@@ -410,9 +486,16 @@ def main():
             order.append(key)
         groups[key].append(hit)
 
+    records = group_records(groups, order)
+    merge_nearby = job.get("merge_nearby", True)
+    gap = dict(DEFAULT_MERGE_GAP)
+    gap.update(job.get("merge_gap") or {})
+    clusters = merge_records(records, float(gap["x"]), float(gap["y"])) if merge_nearby else [
+        [record] for record in records]
+
     plan = []
-    for key in order:
-        page_key = (key[0], key[1])
+    for cluster in clusters:
+        page_key = (cluster[0]["source"], cluster[0]["page_index"])
         if page_key not in plan:
             plan.append(page_key)
     page_of = {key: index + 1 for index, key in enumerate(plan)}
@@ -428,16 +511,31 @@ def main():
     placed = {}
     pending_notes = {}
     matched = []
-    for key in order:
-        group = groups[key]
-        source_id, page_index = key[0], key[1]
+    for cluster in clusters:
+        source_id, page_index = cluster[0]["source"], cluster[0]["page_index"]
         out_page = out[page_of[(source_id, page_index)] - 1]
-        labels = [hit["item"]["clause"] for hit in group
-                  if not hit["item"].get("no_label")]
-        notes = [(hit["item"]["clause"], hit["item"].get("note", "")) for hit in group
-                 if hit["item"].get("note")]
-        undrawn = mark(out_page, group[0]["rect"], group[0]["quads"], labels, notes, fontfile,
-                       rect_mode=bool(group[0]["item"].get("rect")),
+        group = [hit for record in cluster for hit in record["hits"]]
+        union = fitz.Rect(min(record["rect"].x0 for record in cluster),
+                          min(record["rect"].y0 for record in cluster),
+                          max(record["rect"].x1 for record in cluster),
+                          max(record["rect"].y1 for record in cluster))
+        quads, seen = [], set()
+        for record in cluster:
+            for quad in record["quads"]:
+                signature = tuple(round(value, 1) for value in quad.rect)
+                if signature not in seen:
+                    seen.add(signature)
+                    quads.append(quad)
+        labels, notes = [], []
+        for hit in group:
+            clause = str(hit["item"]["clause"])
+            if not hit["item"].get("no_label") and clause not in labels:
+                labels.append(clause)
+            note = (clause, hit["item"].get("note", ""))
+            if note[1] and note not in notes:
+                notes.append(note)
+        undrawn = mark(out_page, union, quads, labels, notes, fontfile,
+                       rect_mode=cluster[0]["rect_mode"],
                        placed=placed.setdefault((source_id, page_index), []), sizes=sizes)
         if undrawn:
             pending_notes.setdefault((source_id, page_index), []).extend(
@@ -491,8 +589,8 @@ def main():
         for row in manifest:
             writer.writerow({key: row[key] for key in fields})
 
-    print("%d clauses annotated, %d unique box(es), %d pages -> %s"
-          % (len(manifest), len(order), total_pages, out_pdf))
+    print("%d clauses annotated, %d unique box(es) (%d exact-hit group(s) before merging), %d pages -> %s"
+          % (len(manifest), len(clusters), len(records), total_pages, out_pdf))
     print("manifest -> %s" % csv_path)
 
 

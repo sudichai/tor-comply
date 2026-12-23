@@ -6,8 +6,8 @@ Goal: a committee member opens one PDF, sees the clause number next to a red box
 
 | Mark | Implementation | Purpose |
 |---|---|---|
-| Red box | **Square annotation**, stroke `(0.85, 0, 0)`, width 1.2, rect expanded 3 pt around the sentence, `/Contents` carries the clause id(s). On a **region** (rect mode: screenshot, image-only page, table block) the box is drawn **without fill or highlight** - the yellow would hide the pixels the committee must read | "this is the line (or the area) that proves the clause", and it can be moved or reworded in Foxit/Acrobat |
-| Yellow highlight | real PDF **Highlight** annotation over the same quads, colour `(1, 1, 0)`, opacity 0.6 — never a filled rectangle, so the source text stays readable underneath. **Text finds only**: a region box has no quads to highlight, so it stays a bare frame | marks the phrase on screen; a viewer set to "document only" omits annotations, so print "document and markups" |
+| Red box | **Square annotation**, stroke `(0.85, 0, 0)`, width 1.2, rect expanded 3 pt around the sentence, `/Contents` carries the clause id(s). Nearby boxes proving the same clause set are merged into one larger Square (see **Nearby merging** below). On a **region** (rect mode: screenshot, image-only page, table block) the box is drawn **without fill or highlight** - the yellow would hide the pixels the committee must read | "this is the line (or the area) that proves the clause", and it can be moved or reworded in Foxit/Acrobat |
+| Yellow highlight | one real PDF **Highlight** annotation carrying all the merged quads, colour `(1, 1, 0)`, opacity 0.6 — never a filled rectangle, so the source text stays readable underneath. **Text finds only**: a region box has no quads to highlight, so it stays a bare frame | marks the phrase on screen; a viewer set to "document only" omits annotations, so print "document and markups" |
 | Clause label | **FreeText annotation**, 12 pt TH Sarabun New, in a 2–24 pt ring around the box (left edge first, then right, then above/below, 2 pt per step, 3 pt clearance from any word). Clauses proved by the same sentence share one box and are **stacked in one label** (`4.1.1` over `4.2.1`) | keeps the number next to the value it proves, keeps siblings together, and stays editable as a text object |
 | Thai note | **FreeText annotation**, TH Sarabun New 12 pt; tried beside the label, then under it, then right of the box, only where the padded footprint touches no text. When no clean spot exists it is listed in that page's footer under `หมายเหตุ:` | states the offered quantity, e.g. `เสนอเป็นจำนวน 4 หน่วย` |
 | Footer | white band, centred: `หน้าที่ <n>` (no total-page suffix) then `<source doc> น.<orig page>`; when an index page is generated it gets `หน้าที่ 1`; notes that could not sit by their label are reprinted here at the left, one per line | merged-page navigation, provenance, and a home for every note |
@@ -18,6 +18,12 @@ Every string this tool writes into a PDF — clause labels, notes, footer, index
 All four marks are real PDF annotations, never burned into the page content, so they can be selected, moved and re-worded in Foxit or Acrobat. The trade-off: printing must use "document and markups" (a plain "document only" print drops every mark), and a viewer with annotation display switched off will show a clean datasheet.
 
 Red and yellow always sit on the same sentence. Red never means "fail" and yellow never means "pass" — the verdict lives in the workbook.
+
+### Nearby merging
+
+By default `annotate_evidence.py` turns nearby boxes for the same clause set on the same source page into **one annotation group**: one Square around the union of the boxes and one Highlight annotation with a quad for each original phrase. This keeps a highlighted phrase, its value and its wrapped line(s) together, and lets a reviewer move or delete the whole mark once instead of chasing fragments. Labels are de-duplicated. A shared box for sibling clauses is one starting group, but it does not merge with a neighbouring box unless both prove exactly the same set of clauses. Different pages, different sources and text boxes never merge with image-region frames.
+
+Two boxes are near when the blank gap between their edges is at most **130 pt horizontally and 34 pt vertically** (`DEFAULT_MERGE_GAP` in `scripts/annotate_evidence.py`). Override per job with `"merge_gap": {"x": 130, "y": 34}`; set `"merge_nearby": false` to keep every fragment separate. Merging only groups existing marks: the same text is highlighted, the red outline may span whitespace between those fragments. Check the rendered preview for a large box swallowing an unrelated row; reduce the gap or turn merging off for that job if so.
 
 ## Merge rules
 
@@ -37,6 +43,8 @@ Red and yellow always sit on the same sentence. Red never means "fail" and yello
   "footer_label": "หน้าที่",
   "index_page": false,
   "close_on": "section",
+  "merge_nearby": true,
+  "merge_gap": {"x": 130, "y": 34},
   "sources": [
     {"id": "DS", "file": "Knowledge Base/Sangfor/NDR/sangfor-athena-ndr-datasheet.pdf"}
   ],
@@ -54,7 +62,7 @@ Red and yellow always sit on the same sentence. Red never means "fail" and yello
 
 Rules for `search`:
 
-- One entry per box; the first hit on the page wins. Provide `x_min`/`x_max` when a datasheet prints several model columns and the text repeats.
+- One entry per phrase; the first acceptable hit on the page wins. Provide `x_min`/`x_max` or `y_min`/`y_max` when a datasheet prints several columns or rows of the same value and the text repeats. Nearby phrases for the same clause are merged automatically (see **Nearby merging** above).
 - Use the shortest string that is unique on that page (`Up to 500Mb`, not `500`).
 - If nothing is found, the script writes the item to `_unmatched.csv` and exits non-zero — a missing box is a mapping error, never something to skip silently.
 
@@ -81,7 +89,7 @@ python scripts/coverage_check.py --rows rows.json --keywords keywords.json --evi
 python scripts/review_comply.py --xlsx comply.xlsx --evidence evidence.pdf --folder . --previews
 ```
 
-`coverage_check` answers "did we highlight **everything** the TOR asked for?" — `keywords.json` maps each clause to its key terms (numbers, protocol names, feature names). A term counts only when a span containing it sits inside a highlighted region, so a box on one line of a multi-line requirement is reported as a gap. Run it until `0 keyword(s) missing`; a clause with `และ` usually needs two or three boxes, not one.
+`coverage_check` answers "did we highlight **everything** the TOR asked for?" — `keywords.json` maps each clause to its key terms (numbers, protocol names, feature names). A term counts only when a span containing it sits inside a highlighted region. For a merged Highlight annotation it reads each quad separately, so the empty space or unhighlighted words between fragments do not count. Run it until `0 keyword(s) missing`; a clause with `และ` usually needs two or three highlights, not one.
 
 `review_comply` checks the mechanics and renders previews:
 

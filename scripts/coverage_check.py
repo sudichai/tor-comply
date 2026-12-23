@@ -44,7 +44,23 @@ def highlight_rects(page):
             rects.append(fitz.Rect(drawing["rect"]))
     for annot in page.annots() or []:
         if annot.type[1] == "Highlight":
-            rects.append(fitz.Rect(annot.rect))
+            # A merged Highlight annotation can carry several quads. Use each quad's
+            # own rectangle, not annot.rect: the latter encloses the blank space and
+            # unrelated spans between fragments and would count them as covered.
+            vertices = annot.vertices or []
+            if vertices:
+                for start in range(0, len(vertices), 4):
+                    points = vertices[start:start + 4]
+                    if not points:
+                        continue
+                    rects.append(fitz.Rect(
+                        min(point[0] for point in points),
+                        min(point[1] for point in points),
+                        max(point[0] for point in points),
+                        max(point[1] for point in points),
+                    ))
+            else:
+                rects.append(fitz.Rect(annot.rect))
     return rects
 
 
