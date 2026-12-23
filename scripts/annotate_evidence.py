@@ -212,7 +212,7 @@ def mark(page, rect, quads, labels, notes, fontfile, rect_mode=False, placed=Non
     return undrawn
 
 
-def add_footer(page, label, number, total, source_caption, fontfile=None, sizes=None,
+def add_footer(page, label, number, source_caption, fontfile=None, sizes=None,
                 notes=None, show_caption=False):
     sizes = sizes or DEFAULT_SIZES
     fsize = float(sizes.get("footer", 16))
@@ -232,7 +232,7 @@ def add_footer(page, label, number, total, source_caption, fontfile=None, sizes=
     for offset, note_line in enumerate(notes):
         page.insert_text((10, height - band_h + fsize * 1.15 + offset * note_size * 1.35),
                          note_line, fontsize=note_size, fontname=thai, color=RED)
-    text = "%s %d / %d" % (label, number, total)
+    text = "%s %d" % (label, number)
     text_width = measure(text, fontfile, fsize)
     page.insert_text(((width - text_width) / 2,
                       height - band_h + fsize * 1.15 + len(notes) * note_size * 1.35), text,
@@ -452,7 +452,7 @@ def main():
         page_notes = pending_notes.get((source_id, page_index), [])
         if page_notes:
             page_notes = ["หมายเหตุ:"] + ["  " + line for line in page_notes]
-        add_footer(out[plan_index], label, plan_index + 1 + offset, total_pages, caption,
+        add_footer(out[plan_index], label, plan_index + 1 + offset, caption,
                    fontfile, sizes=sizes, notes=page_notes, show_caption=show_caption)
 
     manifest = []
@@ -476,7 +476,7 @@ def main():
         out.insert_page(0, width=595, height=842)
         draw_index(out[0], job.get("section_title", "หลักฐานอ้างอิง"), manifest, fontfile,
                    job.get("reasons"))
-        add_footer(out[0], label, 1, total_pages, "ดัชนีหลักฐาน (evidence index)", fontfile,
+        add_footer(out[0], label, 1, "ดัชนีหลักฐาน (evidence index)", fontfile,
                    sizes=sizes, show_caption=show_caption)
 
     out.save(out_pdf, garbage=3, deflate=True)

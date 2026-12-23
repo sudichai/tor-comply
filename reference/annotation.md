@@ -10,7 +10,7 @@ Goal: a committee member opens one PDF, sees the clause number next to a red box
 | Yellow highlight | real PDF **Highlight** annotation over the same quads, colour `(1, 1, 0)`, opacity 0.6 — never a filled rectangle, so the source text stays readable underneath. **Text finds only**: a region box has no quads to highlight, so it stays a bare frame | marks the phrase on screen; a viewer set to "document only" omits annotations, so print "document and markups" |
 | Clause label | **FreeText annotation**, 12 pt TH Sarabun New, in a 2–24 pt ring around the box (left edge first, then right, then above/below, 2 pt per step, 3 pt clearance from any word). Clauses proved by the same sentence share one box and are **stacked in one label** (`4.1.1` over `4.2.1`) | keeps the number next to the value it proves, keeps siblings together, and stays editable as a text object |
 | Thai note | **FreeText annotation**, TH Sarabun New 12 pt; tried beside the label, then under it, then right of the box, only where the padded footprint touches no text. When no clean spot exists it is listed in that page's footer under `หมายเหตุ:` | states the offered quantity, e.g. `เสนอเป็นจำนวน 4 หน่วย` |
-| Footer | white band, centred: `หน้าที่ <n> / <total>` then `<source doc> น.<orig page>`; when an index page is generated it gets `หน้าที่ 1 / <total>`; notes that could not sit by their label are reprinted here at the left, one per line | merged-page navigation, provenance, and a home for every note |
+| Footer | white band, centred: `หน้าที่ <n>` (no total-page suffix) then `<source doc> น.<orig page>`; when an index page is generated it gets `หน้าที่ 1`; notes that could not sit by their label are reprinted here at the left, one per line | merged-page navigation, provenance, and a home for every note |
 | Optional header | section title (e.g. `4.2.3 ระบบตรวจจับ…NDR`) top-left | orientation in a 30-page bundle |
 
 Every string this tool writes into a PDF — clause labels, notes, footer, index — uses TH Sarabun New at 12 pt for labels and notes, 16 pt for the footer (override per job with `"sizes"`), resolved from the per-user font folder first (`%LOCALAPPDATA%\Microsoft\Windows\Fonts`), then `C:\Windows\Fonts`, then Leelawadee UI / Tahoma / Arial.
@@ -90,7 +90,7 @@ python scripts/review_comply.py --xlsx comply.xlsx --evidence evidence.pdf --fol
 | Box has a highlight | a rectangle drawn on the wrong sentence |
 | Box intersects page content | a box floating over blank space (wrong page) |
 | Label does not cover source text | clause number hiding the words it points at |
-| Footer present | missing `หน้าที่ N / M` after a bad merge |
+| Footer present | missing `หน้าที่ N` (without `/ total`) after a bad merge |
 | Citation resolves in-package | a page reference to a file the committee cannot open |
 
 Marks are **burned into the page content** (translucent yellow fill + red border), not only added as PDF annotations, so they survive every viewer, print and screenshot. The highlight annotation is still written for tools that read annots.
